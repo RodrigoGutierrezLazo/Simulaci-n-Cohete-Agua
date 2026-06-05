@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Cohete de Agua</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #070B14;
+    font-family: 'Outfit', sans-serif;
+    color: #E2E8F0;
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+  }
+
+  #simCanvas {
+    flex: 1;
+    display: block;
+  }
+
+  .panel {
+    width: 320px;
+    background: rgba(15, 23, 42, 0.95);
+    border-left: 1px solid rgba(59, 130, 246, 0.2);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+  }
+
+  .panel h1 {
+    font-size: 18px;
+    font-weight: 800;
+    background: linear-gradient(135deg, #60A5FA, #06B6D4);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-align: center;
+    margin-bottom: 4px;
+  }
+
+  .panel h2 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: #64748B;
+    margin-top: 6px;
+  }
+
+  .param {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .param label {
+    font-size: 12px;
+    color: #94A3B8;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .param label span {
+    color: #60A5FA;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 600;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 6px;
+    background: rgba(59, 130, 246, 0.15);
+    border-radius: 3px;
+    outline: none;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    background: #3B82F6;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(59, 130, 246, 0.5);
+  }
+
+  #launchBtn {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 10px;
+    font-family: 'Outfit', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: all 0.3s;
+    background: linear-gradient(135deg, #3B82F6, #06B6D4);
+    color: white;
+    box-shadow: 0 4px 20px rgba(59, 130, 246, 0.4);
+  }
+
+  #launchBtn:hover { transform: translateY(-2px); box-shadow: 0 6px 25px rgba(59, 130, 246, 0.6); }
+  #launchBtn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  #launchBtn.reset { background: linear-gradient(135deg, #F97316, #EF4444); box-shadow: 0 4px 20px rgba(249, 115, 22, 0.4); }
+
+  .telemetry {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .telem-item {
+    background: rgba(0,0,0,0.3);
+    border-radius: 8px;
+    padding: 10px;
+    border: 1px solid rgba(255,255,255,0.04);
+    text-align: center;
+  }
+
+  .telem-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    color: #60A5FA;
+  }
+
+  .telem-val.green { color: #10B981; }
+  .telem-val.orange { color: #F97316; }
+  .telem-val.cyan { color: #06B6D4; }
+
+  .telem-label {
+    font-size: 9px;
+    color: #64748B;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 2px;
+  }
+
+  .graph-container {
+    background: rgba(0,0,0,0.3);
+    border-radius: 8px;
+    padding: 8px;
+    border: 1px solid rgba(255,255,255,0.04);
+  }
+
+  .graph-container canvas {
+    width: 100%;
+    height: 80px;
+    display: block;
+  }
+
+  .graph-title {
+    font-size: 10px;
+    color: #64748B;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+  }
+
+  .eq-box {
+    background: rgba(59,130,246,0.08);
+    border: 1px solid rgba(59,130,246,0.15);
+    border-radius: 8px;
+    padding: 8px 12px;
+    text-align: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: #93C5FD;
+    line-height: 1.6;
+  }
+
+  .phase-indicator {
+    text-align: center;
+    padding: 6px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .phase-indicator.idle { background: rgba(100,116,139,0.2); color: #64748B; }
+  .phase-indicator.phase1 { background: rgba(249,115,22,0.2); color: #F97316; }
+  .phase-indicator.phase2 { background: rgba(59,130,246,0.2); color: #60A5FA; }
+  .phase-indicator.landed { background: rgba(16,185,129,0.2); color: #10B981; }
+</style>
+</head>
+<body>
+
+<canvas id="simCanvas"></canvas>
+
+<div class="panel">
+  <h1>🚀 Cohete de Agua</h1>
+  <div class="eq-box">
+    m(t)·dv/dt = v_e·q − mg − ½C_dρAv²
+  </div>
+
+  <div id="phaseInd" class="phase-indicator idle">Listo para lanzar</div>
+
+  <button id="launchBtn" onclick="toggleLaunch()">🚀 Lanzar</button>
+
+  <h2>Parámetros</h2>
+
+  <div class="param">
+    <label>Presión inicial <span id="pressVal">4.0 atm</span></label>
+    <input type="range" id="pressure" min="1" max="10" step="0.5" value="4">
+  </div>
+
+  <div class="param">
+    <label>Fracción de agua <span id="waterVal">33%</span></label>
+    <input type="range" id="waterFrac" min="10" max="80" step="1" value="33">
+  </div>
+
+  <div class="param">
+    <label>Altitud (msnm) <span id="altVal">3271 m</span></label>
+    <input type="range" id="altitude" min="0" max="5000" step="100" value="3271">
+  </div>
+
+  <div class="param">
+    <label>Coef. arrastre C_d <span id="cdVal">0.40</span></label>
+    <input type="range" id="cd" min="0.1" max="1.0" step="0.05" value="0.40">
+  </div>
+
+  <h2>Telemetría en vivo</h2>
+  <div class="telemetry">
+    <div class="telem-item"><div class="telem-val cyan" id="tHeight">0.0</div><div class="telem-label">Altura (m)</div></div>
+    <div class="telem-item"><div class="telem-val" id="tVel">0.0</div><div class="telem-label">Velocidad (m/s)</div></div>
+    <div class="telem-item"><div class="telem-val orange" id="tMass">0.550</div><div class="telem-label">Masa (kg)</div></div>
+    <div class="telem-item"><div class="telem-val green" id="tTime">0.00</div><div class="telem-label">Tiempo (s)</div></div>
+  </div>
+
+  <div class="telemetry">
+    <div class="telem-item"><div class="telem-val" id="tMaxH">—</div><div class="telem-label">h_max (m)</div></div>
+    <div class="telem-item"><div class="telem-val" id="tMaxV">—</div><div class="telem-label">v_max (m/s)</div></div>
+  </div>
+
+  <div class="graph-container">
+    <div class="graph-title">📈 Altura vs Tiempo</div>
+    <canvas id="graphH" width="284" height="80"></canvas>
+  </div>
+
+  <div class="graph-container">
+    <div class="graph-title">📈 Velocidad vs Tiempo</div>
+    <canvas id="graphV" width="284" height="80"></canvas>
+  </div>
+</div>
+
+<script>
+// ===== CANVAS SETUP =====
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+const graphH = document.getElementById('graphH').getContext('2d');
+const graphV = document.getElementById('graphV').getContext('2d');
+
+function resize() {
+  canvas.width = window.innerWidth - 320;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ===== PHYSICS STATE =====
+let state = {
+  running: false,
+  phase: 'idle', // idle, phase1, phase2, descending, landed
+  t: 0,
+  m: 0.550,
+  v: 0,
+  h: 0,
+  mWater: 0.500,
+  maxH: 0,
+  maxV: 0,
+  historyH: [],
+  historyV: [],
+};
+
+const BOTTLE_VOL = 1.5e-3; // m³
+const BOTTLE_MASS = 0.050; // kg
+const NOZZLE_AREA = 3.14e-4; // m²
+const CROSS_AREA = 7.07e-3; // m²
+const RHO_WATER = 1000;
+const GAMMA = 1.4;
+
+function getParams() {
+  const P_gauge = parseFloat(document.getElementById('pressure').value) * 101325;
+  const waterFrac = parseInt(document.getElementById('waterFrac').value) / 100;
+  const alt = parseInt(document.getElementById('altitude').value);
+  const Cd = parseFloat(document.getElementById('cd').value);
+  const P_atm = 101325 * Math.pow(1 - 2.25577e-5 * alt, 5.25588);
+  const rho_air = 1.225 * Math.pow(1 - 2.25577e-5 * alt, 4.25588);
+  const g = 9.80665 * Math.pow(6371000 / (6371000 + alt), 2);
+  const mWater0 = waterFrac * BOTTLE_VOL * RHO_WATER;
+  const m0 = BOTTLE_MASS + mWater0;
+  return { P_gauge, P_atm, waterFrac, alt, Cd, rho_air, g, mWater0, m0 };
+}
+
+// ===== PARTICLES =====
+let particles = [];
+let smokeParticles = [];
+let stars = [];
+
+// Generate stars
+for (let i = 0; i < 200; i++) {
+  stars.push({
+    x: Math.random(),
+    y: Math.random(),
+    r: Math.random() * 1.5 + 0.3,
+    twinkle: Math.random() * Math.PI * 2,
+    speed: Math.random() * 0.02 + 0.005,
+  });
+}
+
+function addWaterParticles(x, y, angle, intensity) {
+  const count = Math.floor(intensity * 8);
+  for (let i = 0; i < count; i++) {
+    const spread = (Math.random() - 0.5) * 0.8;
+    const speed = (Math.random() * 15 + 10) * intensity;
+    particles.push({
+      x, y,
+      vx: Math.sin(angle + spread) * speed + (Math.random() - 0.5) * 4,
+      vy: Math.cos(angle + spread) * speed + (Math.random() - 0.5) * 4,
+      life: 1,
+      decay: Math.random() * 0.02 + 0.015,
+      size: Math.random() * 4 + 2,
+      type: 'water',
+    });
+  }
+}
+
+function addSmokeParticle(x, y) {
+  smokeParticles.push({
+    x, y,
+    vx: (Math.random() - 0.5) * 2,
+    vy: Math.random() * -1 - 0.5,
+    life: 1,
+    decay: 0.008,
+    size: Math.random() * 15 + 8,
+  });
+}
+
+function addExplosionParticles(x, y) {
+  for (let i = 0; i < 40; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = Math.random() * 8 + 2;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 1,
+      decay: Math.random() * 0.015 + 0.01,
+      size: Math.random() * 5 + 2,
+      type: 'smoke',
+    });
+  }
+}
+
+// ===== SIMULATION =====
+let lastTime = 0;
+const DT_PHYSICS = 0.0005; // physics timestep
+let accumulator = 0;
+const TIME_SCALE = 1.0;
+
+function physicsStep(dt) {
+  if (!state.running || state.phase === 'landed' || state.phase === 'idle') return;
+  const p = getParams();
+
+  if (state.phase === 'phase1') {
+    // Water volume remaining
+    const vWater = state.mWater / RHO_WATER;
+    const vAir = BOTTLE_VOL - vWater;
+    const vAir0 = BOTTLE_VOL - p.mWater0 / RHO_WATER;
+
+    // Adiabatic pressure
+    const P_air = (p.P_gauge + p.P_atm) * Math.pow(vAir0 / vAir, GAMMA);
+    const deltaP = Math.max(P_air - p.P_atm, 0);
+
+    if (deltaP <= 0 || state.mWater <= 0.001) {
+      state.phase = 'phase2';
+      state.mWater = 0;
+      state.m = BOTTLE_MASS;
+      return;
+    }
+
+    const ve = Math.sqrt(2 * deltaP / RHO_WATER);
+    const q = RHO_WATER * NOZZLE_AREA * ve;
+    const thrust = ve * q;
+    const drag = 0.5 * p.Cd * p.rho_air * CROSS_AREA * state.v * Math.abs(state.v);
+    const accel = (thrust - state.m * p.g - drag) / state.m;
+
+    state.v += accel * dt;
+    if (state.v < 0 && state.h <= 0) state.v = 0;
+    state.h += state.v * dt;
+    if (state.h < 0) state.h = 0;
+
+    const dmdt = q * dt;
+    state.mWater = Math.max(state.mWater - dmdt, 0);
+    state.m = BOTTLE_MASS + state.mWater;
+  }
+  else if (state.phase === 'phase2' || state.phase === 'descending') {
+    const drag = 0.5 * p.Cd * p.rho_air * CROSS_AREA * state.v * Math.abs(state.v);
+    const sign = state.v >= 0 ? 1 : -1;
+    const accel = -p.g - (sign * drag) / state.m;
+
+    state.v += accel * dt;
+    state.h += state.v * dt;
+
+    if (state.v < 0 && state.phase === 'phase2') {
+      state.phase = 'descending';
+    }
+
+    if (state.h <= 0 && state.phase === 'descending') {
+      state.h = 0;
+      state.v = 0;
+      state.phase = 'landed';
+      state.running = false;
+      document.getElementById('launchBtn').textContent = '🔄 Reiniciar';
+      document.getElementById('launchBtn').classList.add('reset');
+      document.getElementById('launchBtn').disabled = false;
+    }
+  }
+
+  state.t += dt;
+  if (state.h > state.maxH) state.maxH = state.h;
+  if (Math.abs(state.v) > state.maxV) state.maxV = Math.abs(state.v);
+}
+
+// ===== RENDERING =====
+function worldToScreen(h) {
+  const maxDisplay = Math.max(state.maxH * 1.3, 50);
+  const groundY = canvas.height - 80;
+  const topY = 60;
+  return groundY - (h / maxDisplay) * (groundY - topY);
+}
+
+function drawBackground() {
+  // Sky gradient based on altitude
+  const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  grad.addColorStop(0, '#020617');
+  grad.addColorStop(0.3, '#0F172A');
+  grad.addColorStop(0.7, '#1E293B');
+  grad.addColorStop(1, '#1a2332');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Stars
+  const time = Date.now() * 0.001;
+  stars.forEach(s => {
+    const alpha = 0.3 + 0.7 * Math.abs(Math.sin(time * s.speed + s.twinkle));
+    ctx.beginPath();
+    ctx.arc(s.x * canvas.width, s.y * canvas.height * 0.7, s.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+    ctx.fill();
+  });
+
+  // Ground
+  const groundY = canvas.height - 80;
+  const gGrad = ctx.createLinearGradient(0, groundY, 0, canvas.height);
+  gGrad.addColorStop(0, '#1a4a2a');
+  gGrad.addColorStop(0.3, '#15432a');
+  gGrad.addColorStop(1, '#0a2a18');
+  ctx.fillStyle = gGrad;
+  ctx.fillRect(0, groundY, canvas.width, 80);
+
+  // Ground line
+  ctx.strokeStyle = '#2d6b3f';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, groundY);
+  ctx.lineTo(canvas.width, groundY);
+  ctx.stroke();
+
+  // Launch pad
+  const padX = canvas.width * 0.35;
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(padX - 30, groundY - 5, 60, 10);
+  ctx.fillStyle = '#64748B';
+  ctx.fillRect(padX - 25, groundY - 3, 50, 6);
+
+  // Altitude markers
+  const maxDisplay = Math.max(state.maxH * 1.3, 50);
+  const steps = [10, 25, 50, 100, 250, 500];
+  let step = steps.find(s => maxDisplay / s <= 8) || 100;
+
+  ctx.font = '10px JetBrains Mono';
+  ctx.fillStyle = 'rgba(100,116,139,0.4)';
+  ctx.textAlign = 'left';
+  for (let h = step; h < maxDisplay; h += step) {
+    const y = worldToScreen(h);
+    ctx.fillText(`${h}m`, 8, y + 4);
+    ctx.strokeStyle = 'rgba(100,116,139,0.1)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 8]);
+    ctx.beginPath();
+    ctx.moveTo(40, y);
+    ctx.lineTo(canvas.width, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function drawRocket(x, screenY, angle, waterRatio) {
+  ctx.save();
+  ctx.translate(x, screenY);
+  ctx.rotate(angle);
+
+  const scale = 1.2;
+  const bw = 18 * scale;
+  const bh = 50 * scale;
+
+  // Glow effect during thrust
+  if (state.phase === 'phase1') {
+    const glowGrad = ctx.createRadialGradient(0, bh/2 + 15, 5, 0, bh/2 + 15, 50);
+    glowGrad.addColorStop(0, 'rgba(59,130,246,0.3)');
+    glowGrad.addColorStop(1, 'rgba(59,130,246,0)');
+    ctx.fillStyle = glowGrad;
+    ctx.beginPath();
+    ctx.arc(0, bh/2 + 15, 50, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Fins
+  ctx.fillStyle = '#DC2626';
+  ctx.beginPath();
+  ctx.moveTo(-bw/2, bh/2 - 5);
+  ctx.lineTo(-bw/2 - 14, bh/2 + 10);
+  ctx.lineTo(-bw/2, bh/2 - 15);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(bw/2, bh/2 - 5);
+  ctx.lineTo(bw/2 + 14, bh/2 + 10);
+  ctx.lineTo(bw/2, bh/2 - 15);
+  ctx.closePath();
+  ctx.fill();
+
+  // Bottle body
+  const bodyGrad = ctx.createLinearGradient(-bw/2, 0, bw/2, 0);
+  bodyGrad.addColorStop(0, 'rgba(200,220,255,0.6)');
+  bodyGrad.addColorStop(0.3, 'rgba(230,245,255,0.8)');
+  bodyGrad.addColorStop(0.5, 'rgba(255,255,255,0.9)');
+  bodyGrad.addColorStop(0.7, 'rgba(200,225,255,0.7)');
+  bodyGrad.addColorStop(1, 'rgba(180,210,250,0.5)');
+  ctx.fillStyle = bodyGrad;
+
+  // Body shape
+  ctx.beginPath();
+  ctx.moveTo(-bw/2, -bh/2 + 10);
+  ctx.quadraticCurveTo(-bw/2, -bh/2, -bw/3, -bh/2);
+  ctx.lineTo(bw/3, -bh/2);
+  ctx.quadraticCurveTo(bw/2, -bh/2, bw/2, -bh/2 + 10);
+  ctx.lineTo(bw/2, bh/2 - 5);
+  ctx.quadraticCurveTo(bw/2, bh/2, bw/3, bh/2);
+  ctx.lineTo(-bw/3, bh/2);
+  ctx.quadraticCurveTo(-bw/2, bh/2, -bw/2, bh/2 - 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(150,180,220,0.5)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Water inside
+  if (waterRatio > 0.01) {
+    const waterH = bh * waterRatio * 0.7;
+    const waterY = bh/2 - waterH;
+    const wGrad = ctx.createLinearGradient(0, waterY, 0, bh/2);
+    wGrad.addColorStop(0, 'rgba(59,180,230,0.5)');
+    wGrad.addColorStop(1, 'rgba(30,120,200,0.7)');
+    ctx.fillStyle = wGrad;
+    ctx.fillRect(-bw/2 + 3, waterY, bw - 6, waterH - 3);
+
+    // Water wave
+    ctx.beginPath();
+    ctx.moveTo(-bw/2 + 3, waterY);
+    const waveTime = Date.now() * 0.003;
+    for (let wx = -bw/2 + 3; wx <= bw/2 - 3; wx += 2) {
+      ctx.lineTo(wx, waterY + Math.sin(wx * 0.3 + waveTime) * 2);
+    }
+    ctx.lineTo(bw/2 - 3, waterY + 5);
+    ctx.lineTo(-bw/2 + 3, waterY + 5);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(100,200,255,0.3)';
+    ctx.fill();
+  }
+
+  // Nose cone
+  ctx.fillStyle = '#DC2626';
+  ctx.beginPath();
+  ctx.moveTo(0, -bh/2 - 18);
+  ctx.quadraticCurveTo(-bw/3 - 2, -bh/2, -bw/3, -bh/2);
+  ctx.lineTo(bw/3, -bh/2);
+  ctx.quadraticCurveTo(bw/3 + 2, -bh/2, 0, -bh/2 - 18);
+  ctx.closePath();
+  ctx.fill();
+
+  // Nozzle
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(-5, bh/2 - 2, 10, 8);
+  ctx.fillStyle = '#1E293B';
+  ctx.fillRect(-3, bh/2 + 4, 6, 4);
+
+  // Shine
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.fillRect(-bw/2 + 5, -bh/2 + 5, 4, bh - 15);
+
+  ctx.restore();
+}
+
+function drawParticles() {
+  // Water particles
+  particles.forEach(p => {
+    if (p.type === 'water') {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(100,200,255,${p.life * 0.7})`;
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(200,200,200,${p.life * 0.3})`;
+      ctx.fill();
+    }
+  });
+
+  // Smoke
+  smokeParticles.forEach(p => {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(180,200,220,${p.life * 0.15})`;
+    ctx.fill();
+  });
+}
+
+function updateParticles(dt) {
+  particles.forEach(p => {
+    p.x += p.vx * dt * 60;
+    p.y += p.vy * dt * 60;
+    p.vy += 0.15;
+    p.life -= p.decay;
+  });
+  particles = particles.filter(p => p.life > 0);
+
+  smokeParticles.forEach(p => {
+    p.x += p.vx * dt * 60;
+    p.y += p.vy * dt * 60;
+    p.size += 0.3;
+    p.life -= p.decay;
+  });
+  smokeParticles = smokeParticles.filter(p => p.life > 0);
+}
+
+function drawGraphs() {
+  [
+    { ctx: graphH, data: state.historyH, color: '#06B6D4', label: 'h' },
+    { ctx: graphV, data: state.historyV, color: '#F97316', label: 'v' },
+  ].forEach(({ ctx: gCtx, data, color }) => {
+    const w = gCtx.canvas.width;
+    const h = gCtx.canvas.height;
+    gCtx.clearRect(0, 0, w, h);
+    gCtx.fillStyle = 'rgba(0,0,0,0.2)';
+    gCtx.fillRect(0, 0, w, h);
+
+    if (data.length < 2) return;
+
+    const maxVal = Math.max(...data.map(d => d.v), 1);
+    const maxT = Math.max(...data.map(d => d.t), 1);
+
+    gCtx.beginPath();
+    gCtx.moveTo(0, h);
+    data.forEach(d => {
+      const x = (d.t / maxT) * w;
+      const y = h - (d.v / maxVal) * (h - 4);
+      gCtx.lineTo(x, y);
+    });
+    gCtx.lineTo(w, h);
+    gCtx.closePath();
+    const grad = gCtx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, color + '40');
+    grad.addColorStop(1, color + '05');
+    gCtx.fillStyle = grad;
+    gCtx.fill();
+
+    gCtx.beginPath();
+    data.forEach((d, i) => {
+      const x = (d.t / maxT) * w;
+      const y = h - (d.v / maxVal) * (h - 4);
+      i === 0 ? gCtx.moveTo(x, y) : gCtx.lineTo(x, y);
+    });
+    gCtx.strokeStyle = color;
+    gCtx.lineWidth = 2;
+    gCtx.stroke();
+  });
+}
+
+function updateTelemetry() {
+  document.getElementById('tHeight').textContent = state.h.toFixed(1);
+  document.getElementById('tVel').textContent = state.v.toFixed(1);
+  document.getElementById('tMass').textContent = state.m.toFixed(3);
+  document.getElementById('tTime').textContent = state.t.toFixed(2);
+  document.getElementById('tMaxH').textContent = state.maxH > 0 ? state.maxH.toFixed(1) : '—';
+  document.getElementById('tMaxV').textContent = state.maxV > 0 ? state.maxV.toFixed(1) : '—';
+
+  const ind = document.getElementById('phaseInd');
+  ind.className = 'phase-indicator ' + state.phase;
+  const labels = {
+    idle: 'Listo para lanzar',
+    phase1: '🔥 Fase 1: Propulsión',
+    phase2: '🚀 Fase 2: Vuelo libre ↑',
+    descending: '🪂 Descendiendo',
+    landed: '✅ Aterrizó — h_max: ' + state.maxH.toFixed(1) + ' m',
+  };
+  ind.textContent = labels[state.phase] || '';
+}
+
+// ===== MAIN LOOP =====
+let sampleTimer = 0;
+
+function loop(timestamp) {
+  if (!lastTime) lastTime = timestamp;
+  let dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+  lastTime = timestamp;
+
+  // Physics
+  if (state.running) {
+    accumulator += dt * TIME_SCALE;
+    while (accumulator >= DT_PHYSICS) {
+      physicsStep(DT_PHYSICS);
+      accumulator -= DT_PHYSICS;
+    }
+
+    sampleTimer += dt;
+    if (sampleTimer > 0.05) {
+      state.historyH.push({ t: state.t, v: Math.max(state.h, 0) });
+      state.historyV.push({ t: state.t, v: Math.abs(state.v) });
+      sampleTimer = 0;
+    }
+  }
+
+  // Render
+  drawBackground();
+
+  const rocketX = canvas.width * 0.35;
+  const rocketScreenY = worldToScreen(state.h);
+  const p = getParams();
+  const waterRatio = state.mWater / p.mWater0;
+
+  // Water jet particles
+  if (state.phase === 'phase1' && state.mWater > 0.001) {
+    addWaterParticles(rocketX, rocketScreenY + 40, Math.PI, waterRatio);
+    if (Math.random() < 0.3) addSmokeParticle(rocketX + (Math.random()-0.5)*30, worldToScreen(0) - 5);
+  }
+
+  updateParticles(dt);
+  drawParticles();
+
+  // Rocket angle (slight tilt based on velocity)
+  let rocketAngle = 0;
+  drawRocket(rocketX, rocketScreenY, rocketAngle, waterRatio);
+
+  // Trail
+  if (state.phase !== 'idle' && state.phase !== 'landed' && state.h > 2) {
+    ctx.beginPath();
+    ctx.setLineDash([3, 6]);
+    ctx.moveTo(rocketX, worldToScreen(0));
+    ctx.lineTo(rocketX, rocketScreenY + 30);
+    ctx.strokeStyle = 'rgba(100,150,255,0.15)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Info HUD
+  if (state.phase !== 'idle') {
+    ctx.font = 'bold 14px JetBrains Mono';
+    ctx.fillStyle = 'rgba(96,165,250,0.8)';
+    ctx.textAlign = 'left';
+    ctx.fillText(`${state.h.toFixed(1)} m`, rocketX + 35, rocketScreenY - 10);
+    ctx.font = '11px JetBrains Mono';
+    ctx.fillStyle = 'rgba(249,115,22,0.7)';
+    ctx.fillText(`${state.v.toFixed(1)} m/s`, rocketX + 35, rocketScreenY + 8);
+  }
+
+  // Max height marker
+  if (state.maxH > 5 && (state.phase === 'descending' || state.phase === 'landed')) {
+    const maxY = worldToScreen(state.maxH);
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = 'rgba(16,185,129,0.4)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(rocketX - 50, maxY);
+    ctx.lineTo(rocketX + 50, maxY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = 'bold 12px JetBrains Mono';
+    ctx.fillStyle = '#10B981';
+    ctx.textAlign = 'center';
+    ctx.fillText(`▲ h_max = ${state.maxH.toFixed(1)} m`, rocketX, maxY - 8);
+  }
+
+  // Equations on screen
+  ctx.font = '12px JetBrains Mono';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(148,163,184,0.4)';
+  if (state.phase === 'phase1') {
+    ctx.fillText('v(t) = vₑ·ln[m₀/(m₀−qt)] − gt', 20, canvas.height - 50);
+    ctx.fillText('dm/dt = −ρ·A·vₑ', 20, canvas.height - 32);
+  } else if (state.phase === 'phase2' || state.phase === 'descending') {
+    ctx.fillText('dv/dt = −g − k·v²', 20, canvas.height - 50);
+    ctx.fillText('v(t) = (1/α)·tan[arctan(αv₁)−gα(t−t₁)]', 20, canvas.height - 32);
+  }
+
+  updateTelemetry();
+  drawGraphs();
+
+  requestAnimationFrame(loop);
+}
+
+// ===== CONTROLS =====
+function toggleLaunch() {
+  const btn = document.getElementById('launchBtn');
+
+  if (state.phase === 'landed' || state.phase === 'idle') {
+    // Reset & launch
+    const p = getParams();
+    state = {
+      running: true,
+      phase: 'phase1',
+      t: 0,
+      m: p.m0,
+      v: 0,
+      h: 0,
+      mWater: p.mWater0,
+      maxH: 0,
+      maxV: 0,
+      historyH: [],
+      historyV: [],
+    };
+    particles = [];
+    smokeParticles = [];
+
+    // Launch explosion
+    const rocketX = canvas.width * 0.35;
+    const groundY = canvas.height - 80;
+    addExplosionParticles(rocketX, groundY);
+
+    btn.textContent = '⏸ En vuelo...';
+    btn.disabled = true;
+    btn.classList.remove('reset');
+  }
+}
+
+// Slider labels
+document.getElementById('pressure').addEventListener('input', e => {
+  document.getElementById('pressVal').textContent = parseFloat(e.target.value).toFixed(1) + ' atm';
+});
+document.getElementById('waterFrac').addEventListener('input', e => {
+  document.getElementById('waterVal').textContent = e.target.value + '%';
+});
+document.getElementById('altitude').addEventListener('input', e => {
+  document.getElementById('altVal').textContent = e.target.value + ' m';
+});
+document.getElementById('cd').addEventListener('input', e => {
+  document.getElementById('cdVal').textContent = parseFloat(e.target.value).toFixed(2);
+});
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
